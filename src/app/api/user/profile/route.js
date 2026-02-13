@@ -42,11 +42,11 @@
 // /app/api/user/profile/route.js
 import corsHeaders from "@/lib/cors";
 import { getClientPromise } from "@/lib/mongodb";
-import jwt from "jsonwebtoken";
+import { buildUserQueryFromPayload, verifyJWT } from "@/lib/auth";
+import { toPublicImageUrl } from "@/lib/profileImageUrl";
 import { NextResponse } from "next/server";
 
-const DB_NAME = "wad-01";
-const JWT_SECRET = process.env.JWT_SECRET || "mydefaultjwtsecret";
+const DB_NAME = process.env.DB_NAME || "wad-01";
 
 export async function OPTIONS(req) {
   return new Response(null, { status: 200, headers: corsHeaders });
@@ -54,29 +54,26 @@ export async function OPTIONS(req) {
 
 export async function GET(req) {
   try {
-    const token = req.cookies.get("token")?.value;
-    if (!token) {
+    const payload = verifyJWT(req);
+    if (!payload) {
       return NextResponse.json(
-        { message: "Unauthorized (no token)" },
-        { status: 401, headers: corsHeaders }
-      );
-    }
-
-    let payload;
-    try {
-      payload = jwt.verify(token, JWT_SECRET);
-    } catch {
-      return NextResponse.json(
-        { message: "Unauthorized (invalid token)" },
+        { message: "Unauthorized" },
         { status: 401, headers: corsHeaders }
       );
     }
 
     const client = await getClientPromise();
     const db = client.db(DB_NAME);
+    const query = buildUserQueryFromPayload(payload);
+    if (!query) {
+      return NextResponse.json(
+        { message: "Unauthorized (invalid token payload)" },
+        { status: 401, headers: corsHeaders }
+      );
+    }
 
     const user = await db.collection("user").findOne(
-      { email: payload.email },
+      query,
       { projection: { password: 0 } }
     );
 
@@ -87,8 +84,14 @@ export async function GET(req) {
       );
     }
 
+    const responseUser = {
+      ...user,
+      id: user._id?.toString?.() || "",
+      profileImage: toPublicImageUrl(req, user.profileImage),
+    };
+
     return NextResponse.json(
-      { success: true, user },
+      { success: true, user: responseUser },
       { status: 200, headers: corsHeaders }
     );
   } catch (e) {

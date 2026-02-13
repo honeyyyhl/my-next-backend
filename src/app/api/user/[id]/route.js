@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import bcrypt from "bcrypt";
 
-const DB_NAME = "wad-01";
+const DB_NAME = process.env.DB_NAME || "wad-01";
 const COLLECTION = "user";
 
 export async function OPTIONS() {
@@ -17,7 +17,7 @@ function parseObjectId(id) {
 }
 
 export async function GET(req, { params }) {
-  const { id } = params;
+  const { id } = await params;
   const objectId = parseObjectId(id);
   if (!objectId) {
     return NextResponse.json(
@@ -42,7 +42,7 @@ export async function GET(req, { params }) {
 }
 
 export async function PATCH(req, { params }) {
-  const { id } = params;
+  const { id } = await params;
   const objectId = parseObjectId(id);
   if (!objectId) {
     return NextResponse.json(
@@ -122,7 +122,7 @@ export async function PATCH(req, { params }) {
 }
 
 export async function PUT(req, { params }) {
-  const { id } = params;
+  const { id } = await params;
   const objectId = parseObjectId(id);
   if (!objectId) {
     return NextResponse.json(
@@ -187,7 +187,7 @@ export async function PUT(req, { params }) {
 }
 
 export async function DELETE(req, { params }) {
-  const { id } = params;
+  const { id } = await params;
   const objectId = parseObjectId(id);
   if (!objectId) {
     return NextResponse.json(

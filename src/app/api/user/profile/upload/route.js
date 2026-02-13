@@ -1,16 +1,16 @@
 import corsHeaders from "@/lib/cors";
+import { buildUserQueryFromPayload, verifyJWT } from "@/lib/auth";
 import { getClientPromise } from "@/lib/mongodb";
+import { toPublicImageUrl } from "@/lib/profileImageUrl";
 import crypto from "crypto";
 import { mkdir, writeFile } from "fs/promises";
-import jwt from "jsonwebtoken";
 import path from "path";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const DB_NAME = "wad-01";
+const DB_NAME = process.env.DB_NAME || "wad-01";
 const COLLECTION = "user";
-const JWT_SECRET = process.env.JWT_SECRET || "mydefaultjwtsecret";
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/jpg"]);
 const MIME_EXT = {
   "image/jpeg": ".jpg",
@@ -25,21 +25,15 @@ export async function OPTIONS() {
 }
 
 async function getAuthenticatedUser(req) {
-  const token = req.cookies.get("token")?.value;
-  if (!token) {
-    return { error: "Unauthorized (no token)", status: 401 };
-  }
-
-  let payload;
-  try {
-    payload = jwt.verify(token, JWT_SECRET);
-  } catch {
-    return { error: "Unauthorized (invalid token)", status: 401 };
-  }
+  const payload = verifyJWT(req);
+  if (!payload) return { error: "Unauthorized", status: 401 };
 
   const client = await getClientPromise();
   const db = client.db(DB_NAME);
-  const user = await db.collection(COLLECTION).findOne({ email: payload.email });
+  const query = buildUserQueryFromPayload(payload);
+  if (!query) return { error: "Unauthorized (invalid token payload)", status: 401 };
+
+  const user = await db.collection(COLLECTION).findOne(query);
 
   if (!user) {
     return { error: "Unauthorized (user not found)", status: 401 };
@@ -103,7 +97,7 @@ export async function POST(req) {
     );
 
     return NextResponse.json(
-      { success: true, profileImage: publicUrl },
+      { success: true, profileImage: toPublicImageUrl(req, publicUrl) },
       { status: 200, headers: corsHeaders }
     );
   } catch {

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import corsHeaders from "@/lib/cors";
 import bcrypt from "bcrypt";
 
-const DB_NAME = "wad-01";
+const DB_NAME = process.env.DB_NAME || "wad-01";
 const COLLECTION = "user";
 
 export async function OPTIONS() {
